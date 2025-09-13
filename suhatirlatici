@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Su içtin mi?</title>
+  <meta name="description" content="Su içtin mi? Evet/Hayır — Evet büyür, Hayır kaçar. Evet'e basınca videolar arkaplanda oynar." />
+  <style>
+    :root{
+      --beige:#F5F0E6;
+      --ink:#222222;
+      --accent:#0a84ff;
+      --btn-bg:#ffffffcc;
+      --shadow:0 10px 30px rgba(0,0,0,.08);
+    }
+    html,body{height:100%;}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color:var(--ink);
+      background: var(--beige);
+      overflow-x:hidden;
+    }
+
+    /* Su/lotus emojili hafif desen */
+    body::before{
+      content:"";
+      position:fixed; inset:0; pointer-events:none; z-index:0;
+      background-image:
+        radial-gradient(transparent 60%, rgba(0,0,0,.03) 61%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,.4) 0 2px, transparent 2px 6px);
+      background-size: 220px 220px, 14px 14px;
+      mix-blend-mode: multiply;
+    }
+    .emoji-field{ position:fixed; inset:0; overflow:hidden; z-index:1; pointer-events:none; }
+    .bubble{ position:absolute; font-size:22px; opacity:.5; animation: floatUp linear infinite; }
+    @keyframes floatUp{ from{ transform: translateY(110vh) translateX(var(--x)); } to{ transform: translateY(-15vh) translateX(calc(var(--x) + 20px)); } }
+
+    .wrap{ position:relative; z-index:2; min-height:100%; display:grid; place-items:center; padding:32px; }
+
+    .card{
+      width:min(680px, 92vw);
+      background: rgba(255,255,255,0.65);
+      backdrop-filter: blur(6px);
+      border:1px solid rgba(0,0,0,.06);
+      box-shadow: var(--shadow);
+      border-radius: 28px;
+      padding: 28px 24px 24px;
+      text-align:center;
+    }
+    h1{ margin: 4px 0 6px; font-size: clamp(26px, 4vw, 40px); letter-spacing:-0.02em; }
+    p.tag{ margin-top:0; opacity:.7; font-size:14px; }
+
+    .btn-row{ display:flex; gap:16px; justify-content:center; align-items:center; flex-wrap:wrap; margin-top:18px; position:relative; }
+    button{
+      font-size: clamp(16px, 2.8vw, 18px);
+      padding: 14px 22px; border-radius: 999px; border:1px solid rgba(0,0,0,.1);
+      background: var(--btn-bg);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(4px);
+      cursor:pointer; transition: transform .2s ease, background .2s ease;
+      touch-action: manipulation;
+    }
+    button:active{ transform: scale(.98); }
+    #evetBtn{ font-weight:700; }
+    #hayirBtn{ position:relative; }
+
+    .foot{ margin-top:16px; opacity:.6; font-size:13px; }
+
+    /* Arkaplan video katmanı */
+    .video-bg{ position:fixed; inset:0; z-index:0; display:none; }
+    .video-bg video{ width:100%; height:100%; object-fit:cover; filter: saturate(1.05) contrast(1.03); }
+    .video-overlay{ position:fixed; inset:0; display:none; z-index:3; place-items:center; }
+    .thanks{
+      background: rgba(255,255,255,.55);
+      border:1px solid rgba(0,0,0,.08);
+      backdrop-filter: blur(8px);
+      box-shadow: var(--shadow);
+      border-radius: 28px;
+      padding: 22px 20px;
+      width:min(740px, 94vw);
+      text-align:center;
+    }
+    .thanks h2{ margin:0 0 10px; font-size: clamp(22px, 4.8vw, 34px); }
+    .thanks p{ margin:0; font-size: clamp(14px, 2.6vw, 18px); opacity:.85; }
+
+    /* Kaçma ve büyüme için hafif titreşim animasyonu */
+    .shake{ animation: shake .35s ease both; }
+    @keyframes shake{ 0%,100%{transform: translate(0)} 20%{transform: translate(-3px)} 40%{transform: translate(3px)} 60%{transform: translate(-2px)} 80%{transform: translate(2px)} }
+
+    .hidden{ display:none !important; }
+  </style>
+</head>
+<body>
+  <!-- Arkaplan video katmanı -->
+  <div class="video-bg" id="videoBg">
+    <video id="bgVideo" playsinline></video>
+  </div>
+
+  <!-- Yüzen su/lotus emojileri -->
+  <div class="emoji-field" aria-hidden="true" id="emojiField"></div>
+
+  <main class="wrap">
+    <section class="card" id="card">
+      <h1>Su içtin mi?</h1>
+      <p class="tag">(Küçük bir hatırlatma 💧)</p>
+      <div class="btn-row">
+        <button id="evetBtn" aria-label="Evet">Evet ✅</button>
+        <button id="hayirBtn" aria-label="Hayır">Hayır 🙈</button>
+      </div>
+      <div class="foot">Evet'e basınca ufak bir sürpriz var. Hayır'a basınca Evet biraz büyür 😉</div>
+    </section>
+  </main>
+
+  <!-- Teşekkür/özür metni overlay'i -->
+  <div class="video-overlay" id="overlay">
+    <div class="thanks">
+      <h2>ÇOK TEŞEKKÜR EDERİM VE ÇOK ÖZÜR DİLERİM</h2>
+      <p>Videolar arkaplanda oynuyor. İstersen sayfayı açık bırakıp dinleyebilirsin.</p>
+    </div>
+  </div>
+
+  <script>
+    // ====== Ayarlar ======
+    // Videolarınızı proje köküne koyup isimleri güncelleyin.
+    const VIDEO_SOURCES = [
+      "WhatsApp Video 2025-09-13 at 13.41.50.mp4",
+      "WhatsApp Video 2025-09-13 at 13.41.53.mp4"
+      // İsterseniz basitçe: "video1.mp4", "video2.mp4" olarak yeniden adlandırın.
+    ];
+
+    const evetBtn = document.getElementById('evetBtn');
+    const hayirBtn = document.getElementById('hayirBtn');
+    const card = document.getElementById('card');
+    const overlay = document.getElementById('overlay');
+    const videoBg = document.getElementById('videoBg');
+    const bgVideo = document.getElementById('bgVideo');
+    const emojiField = document.getElementById('emojiField');
+
+    let evetScale = 1;
+    let hayirOffset = {x:0, y:0};
+
+    // Yüzen su/lotus emojileri — hafif, cpu dostu
+    const EMOJIS = ['💧','🌊','💦','🪷'];
+    const COUNT = 18; // istersen arttır/azalt
+    for(let i=0;i<COUNT;i++){
+      const s = document.createElement('div');
+      s.className = 'bubble';
+      s.style.left = Math.random()*100 + 'vw';
+      s.style.setProperty('--x', Math.round(Math.random()*40-20)+'px');
+      s.style.animationDuration = (14 + Math.random()*12) + 's';
+      s.style.animationDelay = (Math.random()*-20)+'s';
+      s.textContent = EMOJIS[Math.floor(Math.random()*EMOJIS.length)];
+      emojiField.appendChild(s);
+    }
+
+    // Hayır -> Evet büyür + Hayır kaçar + titreşim
+    hayirBtn.addEventListener('click', () => {
+      evetScale = Math.min(evetScale * 1.12, 2.8); // üst sınır 2.8x
+      evetBtn.style.transform = `scale(${evetScale})`;
+
+      // Kaçırma: rastgele ofsete zıplat
+      const dx = (Math.random() * 180 - 90); // -90..90
+      const dy = (Math.random() * 120 - 60); // -60..60
+      hayirOffset.x += dx; hayirOffset.y += dy;
+      hayirBtn.style.transform = `translate(${hayirOffset.x}px, ${hayirOffset.y}px)`;
+
+      // Haptic (uyumlu cihazlarda)
+      if (navigator.vibrate) { navigator.vibrate([30, 40, 30]); }
+
+      // Minik shake sınıfı
+      hayirBtn.classList.remove('shake');
+      void hayirBtn.offsetWidth; // reflow
+      hayirBtn.classList.add('shake');
+    });
+
+    // Evet -> butonları gizle, overlay göster, videoları arkaplanda sırayla oynat
+    evetBtn.addEventListener('click', async () => {
+      // UI düzeni
+      overlay.style.display = 'grid';
+      videoBg.style.display = 'block';
+      card.classList.add('hidden');
+
+      // Video zinciri
+      let idx = 0;
+      const playIndex = async (i) => {
+        if (!VIDEO_SOURCES[i]) return;
+        bgVideo.src = VIDEO_SOURCES[i];
+        try {
+          await bgVideo.play();
+        } catch(e){
+          // Otomatik oynatma takılırsa kullanıcıya kısaca dokun uyarısı verebilirdik; 
+          // ancak tıklama ile geldiğimiz için çoğu tarayıcıda çalışacaktır.
+          console.warn('Playback engellendi gibi görünüyor:', e);
+        }
+      };
+      bgVideo.onended = () => {
+        idx++;
+        if (idx < VIDEO_SOURCES.length) {
+          playIndex(idx);
+        } else {
+          // Son video bitti — overlay dursun, video son karede kalsın.
+          // İstersen burada tekrar başa sarıp loop yapabilirsin:
+          // idx = 0; playIndex(idx);
+        }
+      };
+      await playIndex(idx);
+    });
+
+    // Erişilebilirlik: klavye ile seçilebilirlik
+    evetBtn.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); evetBtn.click(); }});
+    hayirBtn.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); hayirBtn.click(); }});
+  </script>
+</body>
+</html>
